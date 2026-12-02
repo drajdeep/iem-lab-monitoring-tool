@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IEM Lab Monitoring Tool</title>
+<style>
+:root{
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua","URW Palladio L",Georgia,serif;
+  --sans: "Source Sans 3","Segoe UI","Noto Sans","DejaVu Sans",system-ui,sans-serif;
+  --mono: "JetBrains Mono","DejaVu Sans Mono","Ubuntu Mono",Menlo,Consolas,monospace;
+}
+[data-theme="light"]{
+  --bg:#f6f3ec; --paper:#fffdf8; --ink:#1e1c19; --muted:#6b655b; --faint:#9a9386;
+  --rule:#d9d2c3; --rule2:#e9e3d6; --accent:#7a1f2b; --accent-ink:#fff;
+  --navy:#1f3a5f; --ok:#2f6b3a; --ok-bg:#e7f0e4; --warn:#8a5a00; --warn-bg:#fbf0d9;
+  --bad:#a3202f; --bad-bg:#f8e3e3; --info-bg:#ece9e1; --shadow:0 1px 0 rgba(0,0,0,.03),0 2px 10px rgba(60,40,10,.05);
+}
+[data-theme="dark"]{
+  --bg:#121418; --paper:#1a1d23; --ink:#e9e5dc; --muted:#a39d91; --faint:#6f6a61;
+  --rule:#2e323a; --rule2:#252830; --accent:#d4a84b; --accent-ink:#1a1405;
+  --navy:#8fb3e0; --ok:#7cc48a; --ok-bg:#1d2a20; --warn:#e3b45c; --warn-bg:#2d2615;
+  --bad:#f0727e; --bad-bg:#341b1f; --info-bg:#22252c; --shadow:0 1px 0 rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.45}
+a{color:var(--navy)}
+button{font:inherit;cursor:pointer}
+.mono{font-family:var(--mono);font-size:.86em}
+.wrap{max-width:1480px;margin:0 auto;padding:0 28px}
+
+/* masthead */
+header{background:var(--paper);border-bottom:1px solid var(--rule)}
+.brand{display:flex;justify-content:center;padding:14px 0 6px}
+.brand img{display:block;width:min(410px,100%);height:auto;border-radius:6px;background:#fff}
+[data-theme="dark"] .brand img{filter:brightness(.72) contrast(1.08) saturate(.9);box-shadow:0 0 0 1px var(--rule)}
+[data-theme="dark"] .brand img:hover{filter:none}
+.mast{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;padding:12px 0 14px;border-top:1px solid var(--rule2)}
+.crest{display:flex;gap:16px;align-items:center}
+.seal{width:50px;height:50px;border:2px solid var(--accent);border-radius:50%;display:grid;place-items:center;
+  font-family:var(--serif);font-weight:700;color:var(--accent);font-size:20px;letter-spacing:.5px;position:relative}
+.seal:after{content:"";position:absolute;inset:4px;border:1px solid var(--accent);border-radius:50%;opacity:.5}
+h1{font-family:var(--serif);font-weight:600;font-size:28px;margin:0;letter-spacing:.2px}
+.sub{font-family:var(--serif);font-style:italic;color:var(--muted);margin-top:2px}
+.examtitle{font-variant:small-caps;letter-spacing:.08em;color:var(--accent);font-family:var(--serif);font-size:14px}
+.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--rule);border-radius:999px;padding:4px 12px;
+  font-size:13px;color:var(--muted);background:var(--bg)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block;flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
+.dot.bad{background:var(--bad)}
+.btn{border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:6px;padding:6px 12px;font-size:13.5px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--rule))}
+.btn.small{padding:3px 9px;font-size:12.5px}
+.icon{width:34px;height:32px;padding:0;display:grid;place-items:center}
+nav{display:flex;gap:2px;border-top:1px solid var(--rule2)}
+nav button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 16px;color:var(--muted);
+  font-family:var(--serif);font-size:15.5px}
+nav button.active{color:var(--ink);border-bottom-color:var(--accent)}
+nav .count{font-family:var(--sans);font-size:11.5px;background:var(--bad);color:#fff;border-radius:9px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+
+/* banner */
+.banner{display:none;background:var(--bad-bg);color:var(--bad);border-bottom:1px solid color-mix(in srgb,var(--bad) 30%,transparent);
+  padding:9px 0;font-weight:600}
+.banner.show{display:block}
+.banner.ended{background:var(--info-bg);color:var(--muted)}
+
+main.wrap{padding-top:24px;padding-bottom:60px}
+.section-h{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px}
+.section-h h2{font-family:var(--serif);font-weight:600;font-size:19px;margin:0}
+.section-h h2 small{font-family:var(--sans);font-weight:400;color:var(--muted);font-size:13px;margin-left:8px}
+.label{font-variant:small-caps;letter-spacing:.08em;color:var(--muted);font-size:13px}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid var(--rule);background:var(--paper);border-radius:8px;margin-bottom:26px;box-shadow:var(--shadow)}
+.stat{padding:14px 18px;border-right:1px solid var(--rule2)}
+.stat:last-child{border-right:0}
+.stat .n{font-family:var(--serif);font-size:32px;line-height:1.1;font-variant-numeric:lining-nums tabular-nums}
+.stat.bad .n{color:var(--bad)} .stat.warn .n{color:var(--warn)} .stat.ok .n{color:var(--ok)}
+
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:26px;align-items:start}
+
+/* machine cards */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:13px 14px 12px;cursor:pointer;
+  box-shadow:var(--shadow);position:relative;transition:border-color .15s, transform .15s}
+.card:hover{border-color:var(--muted)}
+.card.alert{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad) inset}
+.card.alert:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--bad);border-radius:8px 0 0 8px}
+.card.off{opacity:.62}
+.card .top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card .ip{font-family:var(--mono);font-size:15px;font-weight:600}
+.card .who{font-family:var(--serif);font-size:15px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .meta{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .last{margin-top:9px;padding-top:8px;border-top:1px dashed var(--rule);font-size:12.5px;min-height:38px}
+.card .last .u{font-family:var(--mono);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+.chip{font-size:11.5px;border:1px solid var(--rule);border-radius:4px;padding:0 6px;color:var(--muted);background:var(--bg)}
+.chip.bad{color:var(--bad);background:var(--bad-bg);border-color:transparent}
+.chip.warn{color:var(--warn);background:var(--warn-bg);border-color:transparent}
+.chip.ok{color:var(--ok);background:var(--ok-bg);border-color:transparent}
+.tally{display:flex;gap:10px;font-size:12px;color:var(--muted)}
+.tally b{font-weight:600}
+.tally .v{color:var(--bad)} .tally .w{color:var(--warn)}
+.empty{border:1px dashed var(--rule);border-radius:8px;padding:34px;text-align:center;color:var(--muted);background:var(--paper)}
+.empty h3{font-family:var(--serif);font-weight:600;color:var(--ink);margin:0 0 6px}
+
+/* feed */
+.feed{background:var(--paper);border:1px solid var(--rule);border-radius:8px;box-shadow:var(--shadow);position:sticky;top:12px;max-height:calc(100vh - 40px);display:flex;flex-direction:column}
+.feed .fh{padding:12px 14px;border-bottom:1px solid var(--rule);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.feed .fh h2{font-family:var(--serif);font-size:18px;margin:0;font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--paper);color:var(--muted);padding:4px 9px;font-size:12.5px;border-right:1px solid var(--rule)}
+.seg button:last-child{border-right:0}
+.seg button.active{background:var(--ink);color:var(--paper)}
+.flist{overflow:auto;flex:1}
+.ev{display:grid;grid-template-columns:4px 1fr;border-bottom:1px solid var(--rule2)}
+.ev .bar{background:var(--faint)}
+.ev.violation .bar{background:var(--bad)} .ev.warning .bar{background:var(--warn)} .ev.ok .bar{background:var(--ok)}
+.ev .body{padding:9px 12px}
+.ev .l1{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.ev .l1 .src{font-family:var(--mono);color:var(--ink);cursor:pointer}
+.ev .l1 > span:last-child{white-space:nowrap;flex:none}
+.ev .l1 .src .lo{color:var(--muted);font-size:11px}
+.ev .msg{font-size:14px;margin-top:2px}
+.ev.violation .msg{color:var(--bad);font-weight:600}
+.ev.warning .msg{color:var(--warn);font-weight:600}
+.ev .url{font-family:var(--mono);font-size:11.5px;color:var(--muted);word-break:break-all;margin-top:2px}
+.ev.acked{opacity:.5}
+.ev .acts{margin-top:5px;display:flex;gap:6px;align-items:center}
+.ev.fresh{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:color-mix(in srgb,var(--bad) 18%,transparent)}to{background:transparent}}
+
+/* table */
+table{width:100%;border-collapse:collapse;background:var(--paper);border:1px solid var(--rule);font-size:13.5px}
+thead th{font-family:var(--serif);font-weight:600;text-align:left;border-bottom:2px solid var(--ink);padding:8px 10px;position:sticky;top:0;background:var(--paper)}
+tbody td{border-bottom:1px solid var(--rule2);padding:6px 10px;vertical-align:top}
+tbody tr:hover{background:var(--bg)}
+td.url{font-family:var(--mono);font-size:11.5px;word-break:break-all;max-width:420px;color:var(--muted)}
+.sev{font-size:11.5px;font-variant:small-caps;letter-spacing:.06em;font-weight:600}
+.sev.violation{color:var(--bad)} .sev.warning{color:var(--warn)} .sev.ok{color:var(--ok)} .sev.info{color:var(--muted)}
+.filters{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+input[type=text],select,textarea{font:inherit;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:6px 10px}
+textarea{font-family:var(--mono);font-size:13px;width:100%;min-height:150px;line-height:1.6}
+.tablewrap{max-height:calc(100vh - 260px);overflow:auto;border-radius:8px}
+
+/* setup */
+.setup{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.panel{background:var(--paper);border:1px solid var(--rule);border-radius:8px;padding:18px 20px;box-shadow:var(--shadow)}
+.panel h3{font-family:var(--serif);font-weight:600;font-size:17px;margin:0 0 4px}
+.panel p{margin:6px 0;color:var(--muted);font-size:14px}
+.step{display:grid;grid-template-columns:30px 1fr;gap:10px;margin:14px 0}
+.step .num{font-family:var(--serif);font-size:22px;color:var(--accent);line-height:1}
+.cmd{display:flex;align-items:stretch;border:1px solid var(--rule);border-radius:6px;overflow:hidden;margin-top:6px;background:var(--bg)}
+.cmd code{flex:1;padding:9px 12px;font-family:var(--mono);font-size:13px;overflow-x:auto;white-space:nowrap}
+.cmd button{border:0;border-left:1px solid var(--rule);background:var(--paper);color:var(--ink);padding:0 12px;font-size:12.5px}
+.principle{background:var(--paper);border:1px solid var(--rule);border-left:4px solid var(--accent);border-radius:8px;padding:12px 16px;margin-bottom:18px;font-size:14.5px}
+.steppanel{margin-bottom:18px}
+.stephead{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start}
+.stephead .num{font-family:var(--serif);font-size:30px;line-height:1;color:var(--accent);text-align:center;border-right:1px solid var(--rule);padding-right:10px}
+.oscols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:12px}
+.oscol .cmd code{white-space:normal;word-break:break-all}
+.oscol{border:1px solid var(--rule2);border-radius:8px;padding:12px 14px;background:var(--bg)}
+.oscol .osname{font-family:var(--serif);font-weight:600;font-size:15.5px}
+.oscol p{margin:4px 0 2px;font-size:13.5px}
+.oscol .cmd{background:var(--paper)}
+table.mini{border:0;background:none;font-size:13.5px}
+table.mini td{border-bottom:1px solid var(--rule2);padding:7px 6px;vertical-align:top}
+@media (max-width:1100px){.oscols{grid-template-columns:1fr}}
+.oschip{font-size:11px;font-family:var(--sans);color:var(--muted);border:1px solid var(--rule);border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:1px}
+.note{font-size:13px;color:var(--muted);border-left:3px solid var(--rule);padding:2px 0 2px 10px;margin-top:10px}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,96vw);background:var(--paper);border-left:1px solid var(--rule);
+  z-index:21;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column}
+.drawer.open{transform:none}.scrim.open{display:block}
+.drawer .dh{padding:18px 22px;border-bottom:1px solid var(--rule)}
+.drawer .dh h2{font-family:var(--serif);margin:0;font-weight:600;font-size:22px}
+.drawer dl{display:grid;grid-template-columns:120px 1fr;gap:4px 12px;margin:8px 0 0;font-size:13.5px}
+.drawer dt{color:var(--muted);font-variant:small-caps;letter-spacing:.06em}
+.drawer dd{margin:0}
+.drawer h4{font-family:var(--serif);font-weight:600;font-size:15px;margin:16px 0 0;padding-top:12px;border-top:1px solid var(--rule2)}
+.drawer h4:first-of-type{border-top:0;padding-top:0}
+.drawer dd .mono{font-size:12.5px}
+.adtable{border-collapse:collapse;width:100%;font-size:12.5px;margin-top:2px}
+.adtable td{padding:2px 10px 2px 0;border:0;font-family:var(--mono)}
+.adtable tr.main td{font-weight:600}
+.card .lip{font-family:var(--mono);font-size:12px;color:var(--muted);margin-top:1px}
+.dinfo{max-height:62vh;overflow:auto}
+.drawer .db{overflow:auto;flex:1}
+.hidden{display:none!important}
+footer{color:var(--faint);font-size:12px;font-family:var(--serif);font-style:italic;text-align:center;padding:20px 0 30px}
+@media (max-width:1100px){.cols{grid-template-columns:1fr}.feed{position:static;max-height:520px}.setup{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="brand"><img src="logo.png" alt="Institute of Engineering &amp; Management, Kolkata"></div>
+    <div class="mast">
+      <div class="crest">
+        <div>
+          <div class="examtitle" id="examTitle">Laboratory Examination</div>
+          <h1>IEM Lab Monitoring Tool</h1>
+          <div class="sub">Examination Browser Integrity Monitor</div>
+        </div>
+      </div>
+      <div class="tools">
+        <span class="pill"><span class="dot" id="connDot"></span><span id="connTxt">Connecting…</span></span>
+        <span class="pill" title="Exam clock"><span id="clock" class="mono">--:--:--</span> · elapsed <span id="elapsed" class="mono">0:00</span></span>
+        <button class="btn icon" id="soundBtn" title="Alert sound">🔔</button>
+        <button class="btn icon" id="notifyBtn" title="Enable desktop notifications">🖥</button>
+        <button class="btn icon" id="themeBtn" title="Toggle dark / light theme">◐</button>
+      </div>
+    </div>
+    <nav>
+      <button data-tab="monitor" class="active">Live Monitor<span class="count hidden" id="navCount">0</span></button>
+      <button data-tab="log">Activity Register</button>
+      <button data-tab="setup">Setup &amp; Policy</button>
+    </nav>
+  </div>
+</header>
+<div class="banner" id="banner"><div class="wrap" id="bannerTxt"></div></div>
+
+<main class="wrap">
+  <!-- MONITOR -->
+  <section id="tab-monitor">
+    <div class="stats">
+      <div class="stat ok"><div class="label">Machines online</div><div class="n" id="sOnline">0</div></div>
+      <div class="stat"><div class="label">Offline / stopped</div><div class="n" id="sOffline">0</div></div>
+      <div class="stat bad"><div class="label">Violations</div><div class="n" id="sViol">0</div></div>
+      <div class="stat warn"><div class="label">Warnings</div><div class="n" id="sWarn">0</div></div>
+      <div class="stat"><div class="label">Hardened</div><div class="n" id="sLock">0</div></div>
+      <div class="stat"><div class="label">Pages checked</div><div class="n" id="sPages">0</div></div>
+    </div>
+    <div class="cols">
+      <div>
+        <div class="section-h">
+          <h2>Student Machines <small id="machHint"></small></h2>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="text" id="machSearch" placeholder="Filter by IP, MAC, roll no., host…" style="width:230px">
+            <button class="btn small" id="ackAll">Acknowledge all</button>
+          </div>
+        </div>
+        <div class="grid" id="grid"></div>
+      </div>
+      <aside class="feed">
+        <div class="fh">
+          <h2>Alert Feed</h2>
+          <div class="seg" id="feedSeg">
+            <button data-f="alerts" class="active">Alerts</button>
+            <button data-f="violation">Violations</button>
+            <button data-f="all">All</button>
+          </div>
+        </div>
+        <div class="flist" id="feed"></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="tab-log" class="hidden">
+    <div class="section-h"><h2>Activity Register <small>complete chronological record of the session</small></h2>
+      <a class="btn" href="api/export.csv">Export CSV</a></div>
+    <div class="filters">
+      <select id="logSev">
+        <option value="">All severities</option><option value="violation">Violations</option>
+        <option value="warning">Warnings</option><option value="ok">Allowed visits</option><option value="info">Information</option>
+      </select>
+      <input type="text" id="logSearch" placeholder="Search IP, MAC, roll no., URL, message…" style="width:320px">
+      <span class="label" id="logCount"></span>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th style="width:84px">Time</th><th>Machine</th><th style="width:90px">Severity</th><th>Event</th><th>URL</th><th>Browser</th></tr></thead>
+      <tbody id="logBody"></tbody>
+    </table></div>
+  </section>
+
+  <!-- SETUP -->
+  <section id="tab-setup" class="hidden">
+    <div class="principle">This tool <b>does not block any website</b>. Students can open anything; every page outside the permitted list is <b>recorded and alerted</b> here with the machine's IP address and roll number.</div>
+
+    <div class="panel steppanel">
+      <div class="stephead"><span class="num">1</span><div><h3>Prepare each lab machine — hardening</h3>
+        <p>Lab administrator · once per machine, before exam day. Turns off Private / Incognito / InPrivate / Guest windows and history deletion in Firefox, Chrome and Edge, so <i>every</i> page is recorded. No website is blocked. Restart the browsers afterwards.</p></div></div>
+      <div class="oscols">
+        <div class="oscol"><div class="osname">Ubuntu</div><p>Open a terminal (<span class="mono">Ctrl + Alt + T</span>); asks for the admin password.</p>
+          <div class="cmd"><code id="cmdHarden"></code><button data-copy="cmdHarden">Copy</button></div></div>
+        <div class="oscol"><div class="osname">Windows</div><p>Right-click Start → <i>Terminal (Admin)</i> / <i>Windows PowerShell (Admin)</i>.</p>
+          <div class="cmd"><code id="cmdHardenWin"></code><button data-copy="cmdHardenWin">Copy</button></div></div>
+        <div class="oscol"><div class="osname">macOS</div><p>Open Terminal (Spotlight → “Terminal”); asks for the admin password. Covers Chrome, Edge and Firefox (Safari cannot be locked without MDM).</p>
+          <div class="cmd"><code id="cmdHardenMac"></code><button data-copy="cmdHardenMac">Copy</button></div></div>
+      </div>
+      <div class="note">If a student's install command is itself run with admin rights, hardening is applied automatically. Each machine card shows <span class="chip ok">Hardened</span> or <span class="chip warn">Not hardened</span>.</div>
+    </div>
+
+    <div class="panel steppanel">
+      <div class="stephead"><span class="num">2</span><div><h3>Enrol student machines — install the agent</h3>
+        <p>Each student runs one command at the start of the exam, replacing <span class="mono">ROLLNO</span> with their roll number. No admin rights needed. The agent keeps running after the window is closed, and the machine appears under <i>Live Monitor</i> within seconds.</p></div></div>
+      <div class="oscols">
+        <div class="oscol"><div class="osname">Ubuntu</div><p>Open a terminal (<span class="mono">Ctrl + Alt + T</span>). The <span class="mono">O</span> in <span class="mono">-qO-</span> is a capital letter O, not zero.</p>
+          <div class="cmd"><code id="cmdInstall"></code><button data-copy="cmdInstall">Copy</button></div></div>
+        <div class="oscol"><div class="osname">Windows</div><p>Right-click Start → <i>Terminal</i> / <i>Windows PowerShell</i>. Python is set up automatically if missing (about 11 MB, once).</p>
+          <div class="cmd"><code id="cmdInstallWin"></code><button data-copy="cmdInstallWin">Copy</button></div></div>
+        <div class="oscol"><div class="osname">macOS</div><p>Open Terminal (Spotlight → “Terminal”). If the Mac has no Python, a private copy is set up automatically (once).</p>
+          <div class="cmd"><code id="cmdInstallMac"></code><button data-copy="cmdInstallMac">Copy</button></div></div>
+      </div>
+      <div class="note">Faster installs: place <span class="mono">python-embed.zip</span> (Windows) and/or <span class="mono">python-mac-aarch64.tar.gz</span> / <span class="mono">python-mac-x86_64.tar.gz</span> (macOS) in the tool's folder on this machine; student machines then fetch Python over the LAN. See the Setup Guide.</div>
+      <div class="note">macOS · Safari: its history is protected by macOS. To monitor Safari pages, the lab admin grants <i>Full Disk Access</i> to the agent's Python once; otherwise opening Safari still raises an “unapproved browser” warning.</div>
+    </div>
+
+    <div class="panel steppanel">
+      <div class="stephead"><span class="num">3</span><div><h3>After the examination</h3>
+        <p>Export the register, then press <i>End examination</i> — every connected agent uninstalls itself. Undo hardening so the machines return to normal for other classes.</p></div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px">
+        <a class="btn" href="api/export.csv">Export register (CSV)</a>
+        <button class="btn danger" id="endBtn">End examination &amp; remove agents</button>
+        <span class="label" style="align-self:center">Evidence log: <span class="mono" id="logPath" style="font-variant:normal;letter-spacing:0"></span></span>
+      </div>
+      <div class="oscols">
+        <div class="oscol"><div class="osname">Ubuntu</div>
+          <p>Undo hardening (admin):</p><div class="cmd"><code id="cmdUnharden"></code><button data-copy="cmdUnharden">Copy</button></div>
+          <p>Remove the agent manually, if ever needed:</p><div class="cmd"><code id="cmdUninstall"></code><button data-copy="cmdUninstall">Copy</button></div></div>
+        <div class="oscol"><div class="osname">Windows</div>
+          <p>Undo hardening (PowerShell as Administrator):</p><div class="cmd"><code id="cmdUnhardenWin"></code><button data-copy="cmdUnhardenWin">Copy</button></div>
+          <p>Remove the agent manually, if ever needed:</p><div class="cmd"><code id="cmdUninstallWin"></code><button data-copy="cmdUninstallWin">Copy</button></div></div>
+        <div class="oscol"><div class="osname">macOS</div>
+          <p>Undo hardening (admin):</p><div class="cmd"><code id="cmdUnhardenMac"></code><button data-copy="cmdUnhardenMac">Copy</button></div>
+          <p>Remove the agent manually, if ever needed:</p><div class="cmd"><code id="cmdUninstallMac"></code><button data-copy="cmdUninstallMac">Copy</button></div></div>
+      </div>
+    </div>
+
+    <div class="setup">
+      <div class="panel">
+        <h3>Permitted resources</h3>
+        <p>One entry per line. A bare domain allows the domain and its sub-domains; a path restricts it to that section. Changes apply immediately.</p>
+        <label class="label" for="titleIn">Examination title</label>
+        <input type="text" id="titleIn" style="width:100%;margin:4px 0 12px">
+        <label class="label" for="allowIn">Permitted websites</label>
+        <textarea id="allowIn" spellcheck="false"></textarea>
+        <label class="label" for="browsersIn" style="display:block;margin-top:12px">Approved browsers <span style="font-variant:normal;letter-spacing:0">(comma separated — any other browser raises a warning)</span></label>
+        <input type="text" id="browsersIn" style="width:100%;margin-top:4px" placeholder="Firefox, Google Chrome, Chromium">
+        <div style="display:flex;gap:8px;margin-top:12px;align-items:center">
+          <button class="btn primary" id="saveCfg">Save policy</button>
+          <span class="label" id="saveMsg"></span>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>What raises an alert</h3>
+        <table class="mini">
+          <tr><td><span class="sev violation">violation</span></td><td>Any page outside the permitted list, any web search (search text shown), AI or answer sites</td></tr>
+          <tr><td><span class="sev warning">warning</span></td><td>Private / Incognito window, unapproved browser, browser history deleted, hardening removed</td></tr>
+          <tr><td><span class="sev warning">warning</span></td><td>Agent stopped, killed or restarted; machine off or unplugged (after 15 s)</td></tr>
+          <tr><td><span class="sev ok">allowed</span></td><td>Permitted pages — recorded for the register, no alert</td></tr>
+        </table>
+        <div class="note">Opening this dashboard from another computer? Use <span class="mono" id="remoteUrl"></span></div>
+      </div>
+    </div>
+  </section>
+  <footer>IEM Lab Monitoring Tool — monitoring is limited to the browsers on enrolled laboratory machines. Students should be informed that monitoring is in effect.</footer>
+</main>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer">
+  <div class="dh">
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:10px">
+      <div><div class="label">Machine record</div><h2 id="dTitle"></h2></div>
+      <div style="display:flex;gap:6px">
+        <button class="btn small" id="dRename">Rename</button>
+        <button class="btn small" id="dAck">Acknowledge</button>
+        <button class="btn small" id="dClose">Close ✕</button>
+      </div>
+    </div>
+    <div class="dinfo" id="dInfo"></div>
+  </div>
+  <div class="db" id="dBody"></div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S = {machines:[], events:[], seq:0, ackv:-1, acked:new Set(), server:{}, config:{}, first:true,
+  feedF:'alerts', tab:'monitor', drawer:null, drawerEvents:[], fresh:new Set(), cfgLoaded:false};
+const pref = (k,d) => { try { return localStorage.getItem('labexam_'+k) ?? d } catch(e){ return d } };
+const setPref = (k,v) => { try { localStorage.setItem('labexam_'+k,v) } catch(e){} };
+
+/* theme */
+function applyTheme(t){ document.documentElement.dataset.theme = t; setPref('theme', t); }
+applyTheme(pref('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+$('#themeBtn').onclick = () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+
+/* sound + notifications */
+let sound = pref('sound','1') === '1', actx, lastBeep = 0;
+const paintSound = () => { $('#soundBtn').textContent = sound ? '🔔' : '🔕'; };
+paintSound();
+$('#soundBtn').onclick = () => { sound = !sound; setPref('sound', sound?'1':'0'); paintSound(); if (sound) beep(true); };
+function beep(force){
+  const now = Date.now(); if (!force && now - lastBeep < 1500) return; lastBeep = now;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    [[880,0],[660,.18],[880,.36]].forEach(([f,t])=>{
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type='sine'; o.frequency.value=f; o.connect(g); g.connect(actx.destination);
+      const s = actx.currentTime + t; g.gain.setValueAtTime(.0001,s); g.gain.exponentialRampToValueAtTime(.25,s+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,s+.16); o.start(s); o.stop(s+.17);
+    });
+  }catch(e){}
+}
+$('#notifyBtn').onclick = async () => {
+  if (!('Notification' in window)) return alert('Desktop notifications are not supported in this browser.');
+  const p = await Notification.requestPermission();
+  $('#notifyBtn').style.borderColor = p === 'granted' ? 'var(--ok)' : '';
+  if (p === 'granted') new Notification('IEM Lab Monitoring Tool', {body:'Desktop alerts enabled.'});
+};
+if (window.Notification && Notification.permission === 'granted') $('#notifyBtn').style.borderColor = 'var(--ok)';
+
+function alarm(e){
+  if (e.severity === 'violation' || e.kind === 'tamper' || e.kind === 'private') { if (sound) beep(); }
+  if (window.Notification && Notification.permission === 'granted' && e.severity !== 'info') {
+    try { new Notification((e.severity==='violation'?'⚠ Violation — ':'Warning — ') + e.ip + (e.roll?' ('+e.roll+')':''),
+      {body: e.message + (e.url ? '\n' + e.url : ''), tag:'labexam'+e.seq}); } catch(_){}
+  }
+}
+
+/* helpers */
+const fmtT = ts => new Date(ts*1000).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+const ago = s => s < 60 ? Math.round(s)+'s ago' : s < 3600 ? Math.round(s/60)+' min ago' : Math.round(s/3600)+' h ago';
+const ipKey = ip => (ip||'').split('.').map(n=>('00'+n).slice(-3)).join('.');
+const isAlert = e => e.severity === 'violation' || e.severity === 'warning';
+const mname = m => m.label || m.roll || m.host || m.ip;
+async function api(path, body){
+  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body||{})});
+  return r.json();
+}
+
+/* tabs */
+$$('nav button').forEach(b => b.onclick = () => {
+  S.tab = b.dataset.tab; $$('nav button').forEach(x => x.classList.toggle('active', x===b));
+  ['monitor','log','setup'].forEach(t => $('#tab-'+t).classList.toggle('hidden', t!==S.tab));
+  render();
+});
+$$('#feedSeg button').forEach(b => b.onclick = () => {
+  S.feedF = b.dataset.f; $$('#feedSeg button').forEach(x => x.classList.toggle('active', x===b)); renderFeed();
+});
+
+/* polling */
+async function poll(){
+  try{
+    const r = await fetch('api/state?since='+S.seq+'&ackv='+S.ackv, {cache:'no-store'});
+    if (r.status === 403) { setConn(false, 'Access denied — open with ?key=…'); return; }
+    const d = await r.json();
+    S.server = d.server; S.config = d.config; S.machines = d.machines;
+    if (d.acked) S.acked = new Set(d.acked);
+    S.ackv = d.ackv;
+    if (d.events.length){
+      if (!S.first) d.events.forEach(e => { if (isAlert(e) || e.kind==='tamper') { alarm(e); S.fresh.add(e.seq); } });
+      S.events.push(...d.events);
+      if (S.events.length > 8000) S.events.splice(0, S.events.length - 8000);
+      S.seq = d.seq;
+      if (S.drawer) S.drawerEvents.push(...d.events.filter(e => e.agent === S.drawer));
+    }
+    S.first = false; setConn(true); render();
+    setTimeout(()=>S.fresh.clear(), 1700);
+  }catch(e){ setConn(false); }
+  setTimeout(poll, 1500);
+}
+function setConn(ok, txt){
+  $('#connDot').className = 'dot ' + (ok ? 'on' : 'bad');
+  $('#connTxt').textContent = txt || (ok ? 'Server ' + S.server.ip + ':' + S.server.port : 'Server unreachable');
+}
+
+/* render */
+function render(){
+  const ms = S.machines, now = S.server.now || Date.now()/1000;
+  const unV = S.events.filter(e => e.severity==='violation' && !S.acked.has(e.seq)).length;
+  const unW = S.events.filter(e => e.severity==='warning' && !S.acked.has(e.seq)).length;
+  $('#sOnline').textContent = ms.filter(m=>m.online).length;
+  $('#sOffline').textContent = ms.filter(m=>!m.online).length;
+  $('#sViol').textContent = unV; $('#sWarn').textContent = unW;
+  $('#sPages').textContent = S.events.filter(e => e.kind==='visit').length;
+  $('#sLock').textContent = ms.filter(m=>m.locked).length + ' / ' + ms.length;
+  const nc = $('#navCount'); nc.textContent = unV + unW; nc.classList.toggle('hidden', !(unV+unW));
+  document.title = (unV ? '('+unV+') ⚠ ' : '') + 'IEM Lab Monitoring Tool';
+  $('#examTitle').textContent = S.config.title || 'Laboratory Examination';
+  const b = $('#banner');
+  if (S.server.ended){ b.className='banner show ended'; $('#bannerTxt').textContent='Examination ended — agents are uninstalling themselves as they report in. Re-open from Setup to resume monitoring.'; }
+  else if (unV){ b.className='banner show'; $('#bannerTxt').textContent = unV + ' unacknowledged violation' + (unV>1?'s':'') + ' on ' + new Set(S.events.filter(e=>e.severity==='violation'&&!S.acked.has(e.seq)).map(e=>e.agent)).size + ' machine(s).'; }
+  else b.className='banner';
+  const el = Math.max(0, now - S.server.started);
+  $('#elapsed').textContent = Math.floor(el/3600)+':'+String(Math.floor(el/60)%60).padStart(2,'0');
+  if (S.tab==='monitor'){ renderGrid(now); renderFeed(); }
+  if (S.tab==='log') renderLog();
+  if (S.tab==='setup') renderSetup();
+  if (S.drawer) renderDrawer();
+}
+
+function renderGrid(now){
+  const q = $('#machSearch').value.trim().toLowerCase();
+  let ms = S.machines.filter(m => !q || [m.ip,m.local_ip,m.mac,m.roll,m.label,m.host,m.user].join(' ').toLowerCase().includes(q));
+  ms.sort((a,b) => (b.unacked>0)-(a.unacked>0) || (b.online-a.online) || ipKey(a.ip).localeCompare(ipKey(b.ip)));
+  $('#machHint').textContent = S.machines.length ? S.machines.length + ' enrolled' : '';
+  if (!S.machines.length){
+    $('#grid').innerHTML = `<div class="empty" style="grid-column:1/-1"><h3>No machines enrolled yet</h3>
+      Ask students to run the command shown under <a href="#" onclick="$$('nav button')[2].click();return false">Setup &amp; Policy</a>.</div>`;
+    return;
+  }
+  $('#grid').innerHTML = ms.map(m => {
+    const st = m.online ? 'Online' : (m.stopped ? 'Removed' : 'Offline');
+    const lastCls = m.last_status==='allowed' ? 'ok' : m.last_status==='blocked' ? 'bad' : '';
+    const chips = [
+      ...m.browsers.map(b => `<span class="chip ${(S.config.browsers||[]).includes(b)?'':'warn'}">${esc(b)}</span>`),
+      m.locked === true ? '<span class="chip ok">Hardened</span>' : m.locked === false ? '<span class="chip warn">Not hardened</span>' : '',
+      m.private ? '<span class="chip bad">Private window</span>' : '',
+      m.unacked ? `<span class="chip bad">${m.unacked} new alert${m.unacked>1?'s':''}</span>` : '',
+    ].join('');
+    return `<div class="card ${m.unacked?'alert':''} ${m.online?'':'off'}" data-id="${esc(m.id)}">
+      <div class="top"><span class="ip" title="Public IP (as seen by the server)">${esc(m.ip)}</span>
+        <span class="pill" style="padding:1px 8px;font-size:11.5px"><span class="dot ${m.online?'on':''}"></span>${st}</span></div>
+      ${m.local_ip && m.local_ip !== m.ip ? `<div class="lip" title="Private IP of the machine on its own network">local ${esc(m.local_ip)}</div>` : ''}
+      <div class="who">${esc(m.label || m.roll || '—')}${m.os ? `<span class="oschip">${/windows/i.test(m.os)?'Windows':/macos/i.test(m.os)?'macOS':'Ubuntu'}</span>` : ''}</div>
+      <div class="meta">${esc(m.host)} · ${esc(m.user)} · ${m.online ? 'seen '+ago(now-m.last_seen) : 'last seen '+ago(now-m.last_seen)}</div>
+      <div class="last">${m.last_url ? `<span class="chip ${lastCls}" style="float:right">${m.last_status==='allowed'?'permitted':'violation'}</span>
+        <span class="label">Last page</span><span class="u" title="${esc(m.last_url)}">${esc(m.last_url)}</span>` : '<span class="label">No page visited yet</span>'}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
+        <div class="tally"><span class="v"><b>${m.counts.violation}</b> viol.</span><span class="w"><b>${m.counts.warning}</b> warn.</span><span><b>${m.counts.ok}</b> ok</span></div>
+      </div>
+      ${chips ? `<div class="chips">${chips}</div>` : ''}
+    </div>`;
+  }).join('');
+  $$('#grid .card').forEach(c => c.onclick = () => openDrawer(c.dataset.id));
+}
+
+function evHTML(e, withSrc=true){
+  const acked = S.acked.has(e.seq);
+  return `<div class="ev ${e.severity} ${acked?'acked':''} ${S.fresh.has(e.seq)?'fresh':''}">
+    <div class="bar"></div><div class="body">
+      <div class="l1">${withSrc ? `<span class="src" data-id="${esc(e.agent)}">${esc(e.ip)}${e.local_ip && e.local_ip!==e.ip ? ' <span class="lo">local '+esc(e.local_ip)+'</span>' : ''}${e.roll||e.label?' · '+esc(e.label||e.roll):''}</span>` : `<span>${esc(e.browser||'')}</span>`}
+        <span>${e.category?`<span class="chip bad" style="margin-right:6px">${esc(e.category)}</span>`:''}${fmtT(e.ts)}</span></div>
+      <div class="msg">${esc(e.message)}</div>
+      ${e.url ? `<div class="url">${esc(e.url)}</div>` : ''}
+      ${isAlert(e) && !acked ? `<div class="acts"><button class="btn small" data-ack="${e.seq}">Acknowledge</button></div>` : ''}
+    </div></div>`;
+}
+function bindEv(root){
+  root.querySelectorAll('[data-ack]').forEach(b => b.onclick = async ev => {
+    ev.stopPropagation(); S.acked.add(+b.dataset.ack); render(); await api('api/ack', {seqs:[+b.dataset.ack]});
+  });
+  root.querySelectorAll('.src').forEach(s => s.onclick = () => openDrawer(s.dataset.id));
+}
+function renderFeed(){
+  let ev = S.events;
+  if (S.feedF === 'alerts') ev = ev.filter(e => isAlert(e));
+  else if (S.feedF === 'violation') ev = ev.filter(e => e.severity === 'violation');
+  ev = ev.slice(-250).reverse();
+  const f = $('#feed');
+  f.innerHTML = ev.length ? ev.map(e => evHTML(e)).join('') :
+    `<div style="padding:30px;text-align:center;color:var(--muted);font-family:var(--serif);font-style:italic">No ${S.feedF==='all'?'activity':'alerts'} recorded.</div>`;
+  bindEv(f);
+}
+
+function renderLog(){
+  const sev = $('#logSev').value, q = $('#logSearch').value.trim().toLowerCase();
+  let ev = S.events.filter(e => (!sev || e.severity===sev) &&
+    (!q || [e.ip,e.local_ip,e.mac,e.roll,e.label,e.host,e.user,e.message,e.url,e.browser].join(' ').toLowerCase().includes(q)));
+  $('#logCount').textContent = ev.length + ' record' + (ev.length===1?'':'s');
+  ev = ev.slice(-1500).reverse();
+  $('#logBody').innerHTML = ev.map(e => `<tr>
+    <td class="mono">${fmtT(e.ts)}</td>
+    <td><span class="mono">${esc(e.ip)}</span>${e.local_ip && e.local_ip!==e.ip ? `<br><span class="mono" style="color:var(--muted);font-size:11.5px">local ${esc(e.local_ip)}</span>` : ''}<br><span style="color:var(--muted);font-size:12px">${esc(e.label||e.roll||e.host)}</span></td>
+    <td><span class="sev ${e.severity}">${e.severity==='ok'?'allowed':esc(e.severity)}</span></td>
+    <td>${esc(e.message)}${e.category?` <span class="chip bad">${esc(e.category)}</span>`:''}</td>
+    <td class="url">${esc(e.url||'')}</td><td>${esc(e.browser||'')}</td></tr>`).join('');
+}
+
+function renderSetup(){
+  const host = (location.hostname==='localhost'||location.hostname==='127.0.0.1') ? S.server.ip+':'+S.server.port : location.host;
+  $('#cmdHarden').textContent = `wget -qO- http://${host}/harden.sh | sudo bash`;
+  $('#cmdHardenWin').textContent = `irm http://${host}/harden.ps1 | iex`;
+  $('#cmdInstall').textContent = `wget -qO- http://${host}/install.sh | bash -s -- ROLLNO`;
+  $('#cmdInstallWin').textContent = `irm "http://${host}/install.ps1?roll=ROLLNO" | iex`;
+  $('#cmdUnharden').textContent = `wget -qO- http://${host}/harden.sh | sudo bash -s -- --undo`;
+  $('#cmdUnhardenWin').textContent = `irm "http://${host}/harden.ps1?mode=undo" | iex`;
+  $('#cmdUninstall').textContent = `wget -qO- http://${host}/uninstall.sh | bash`;
+  $('#cmdUninstallWin').textContent = `irm http://${host}/uninstall.ps1 | iex`;
+  $('#cmdHardenMac').textContent = `curl -fsSL http://${host}/harden.sh | sudo bash`;
+  $('#cmdInstallMac').textContent = `curl -fsSL http://${host}/install.sh | bash -s -- ROLLNO`;
+  $('#cmdUnhardenMac').textContent = `curl -fsSL http://${host}/harden.sh | sudo bash -s -- --undo`;
+  $('#cmdUninstallMac').textContent = `curl -fsSL http://${host}/uninstall.sh | bash`;
+  $('#remoteUrl').textContent = `http://${S.server.ip}:${S.server.port}/?key=${S.server.key}`;
+  $('#logPath').textContent = S.server.log || '';
+  $('#endBtn').textContent = S.server.ended ? 'Resume monitoring' : 'End examination & remove agents';
+  if (!S.cfgLoaded){ $('#allowIn').value = (S.config.allow||[]).join('\n'); $('#titleIn').value = S.config.title||''; $('#browsersIn').value = (S.config.browsers||[]).join(', '); S.cfgLoaded = true; }
+}
+$('#saveCfg').onclick = async () => {
+  const allow = $('#allowIn').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const browsers = $('#browsersIn').value.split(',').map(s=>s.trim()).filter(Boolean);
+  await api('api/config', {allow, browsers, title: $('#titleIn').value});
+  $('#saveMsg').textContent = 'Saved at ' + new Date().toLocaleTimeString(); S.cfgLoaded = false;
+};
+$('#endBtn').onclick = async () => {
+  if (S.server.ended) { await api('api/end', {ended:false}); return; }
+  if (!confirm('End the examination?\n\nAll agents will stop monitoring and uninstall themselves. Export the register first if you need it.')) return;
+  await api('api/end', {ended:true});
+};
+$$('[data-copy]').forEach(b => b.onclick = () => {
+  const t = $('#'+b.dataset.copy).textContent;
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).catch(() => {
+    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  });
+  b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1200);
+});
+$('#ackAll').onclick = async () => { S.events.forEach(e => isAlert(e) && S.acked.add(e.seq)); render(); await api('api/ack', {all:true}); };
+['#machSearch'].forEach(s => $(s).oninput = render);
+['#logSev','#logSearch'].forEach(s => $(s).oninput = renderLog);
+
+/* drawer */
+async function openDrawer(id){
+  S.drawer = id; S.drawerEvents = [];
+  $('#drawer').classList.add('open'); $('#scrim').classList.add('open');
+  renderDrawer();
+  S.drawerEvents = await (await fetch('api/events?agent='+encodeURIComponent(id))).json();
+  renderDrawer();
+}
+function closeDrawer(){ S.drawer = null; $('#drawer').classList.remove('open'); $('#scrim').classList.remove('open'); }
+$('#dClose').onclick = closeDrawer; $('#scrim').onclick = closeDrawer;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+$('#dRename').onclick = async () => {
+  const m = S.machines.find(x => x.id === S.drawer); if (!m) return;
+  const v = prompt('Label for ' + m.ip + ' (e.g. student name or seat):', m.label || m.roll || ''); if (v === null) return;
+  await api('api/label', {agent: m.id, label: v});
+};
+$('#dAck').onclick = async () => {
+  S.drawerEvents.forEach(e => isAlert(e) && S.acked.add(e.seq)); render(); await api('api/ack', {agent: S.drawer});
+};
+function renderDrawer(){
+  const m = S.machines.find(x => x.id === S.drawer); if (!m) return;
+  const now = S.server.now || Date.now()/1000;
+  $('#dTitle').innerHTML = esc(mname(m)) + ` <span class="mono" style="font-size:15px;color:var(--muted)">${esc(m.local_ip && m.local_ip!==m.ip ? m.local_ip : m.ip)}</span>`;
+  const mono = v => v ? `<span class="mono">${esc(v)}</span>` : '—';
+  const fmtDT = ts => ts ? new Date(ts*1000).toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}) : '—';
+  const section = (title, rows) => `<h4>${title}</h4><dl>` + rows.map(([k,v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('') + '</dl>';
+  const ads = (m.adapters||[]).length ? `<table class="adtable">${m.adapters.map(a =>
+      `<tr class="${a.ip===m.local_ip?'main':''}"><td>${esc(a.ip)}</td><td>${esc(a.mac||'—')}</td><td style="font-family:var(--sans)">${esc(a.iface||'')}${a.ip===m.local_ip?' · in use':''}</td></tr>`).join('')}</table>` : '—';
+  $('#dInfo').innerHTML =
+    section('Identity', [
+      ['Roll no.', esc(m.roll || '—')],
+      ['Label', esc(m.label || '—')],
+      ['Computer name', mono(m.host)],
+      ['Logged-in user', mono(m.user)],
+      ['System', esc((m.os || '—') + (m.arch ? ' · ' + m.arch : ''))],
+    ]) +
+    section('Network', [
+      ['Public IP', mono(m.ip) + ' <span style="color:var(--muted);font-size:12px">seen by the server</span>'],
+      ['Local IP', mono(m.local_ip) + ' <span style="color:var(--muted);font-size:12px">on the machine’s own network</span>'],
+      ['MAC address', mono(m.mac)],
+      ['Adapter', esc(m.iface || '—')],
+      ['All adapters', ads],
+    ]) +
+    section('Monitoring', [
+      ['Status', esc((m.online?'Online':'Offline') + ' · last report ' + ago(now-m.last_seen))],
+      ['Enrolled at', esc(fmtDT(m.first_seen))],
+      ['Agent', esc('v' + (m.version||'?') + (m.agent_started ? ' · running since ' + fmtDT(m.agent_started) : '') + (m.python ? ' · Python ' + m.python : ''))],
+      ['Hardening', esc(Object.keys(m.lock||{}).length ? Object.entries(m.lock).map(([b,v]) => b + (v ? ' ✓ locked' : ' ✗ open')).join(' · ') : '—')],
+      ['Browsers', esc(m.browsers.join(', ') || 'none running')],
+      ['History DBs', esc(m.profiles + ' profile(s) watched')],
+      ['Windows', m.titles_ok ? (m.titles.map(esc).join('<br>') || '—') : '<span style="color:var(--muted)">window titles unavailable on this desktop session</span>'],
+      ['Record', `<span style="color:var(--bad)">${m.counts.violation} violations</span> · <span style="color:var(--warn)">${m.counts.warning} warnings</span> · ${m.counts.ok} permitted pages`],
+    ]);
+  const ev = S.drawerEvents.slice().reverse();
+  $('#dBody').innerHTML = ev.length ? ev.map(e => evHTML(e, false)).join('') : '<div style="padding:24px;color:var(--muted)">No events yet.</div>';
+  bindEv($('#dBody'));
+}
+
+setInterval(() => { $('#clock').textContent = new Date().toLocaleTimeString([], {hour12:false}); }, 1000);
+poll();
+</script>
+</body>
+</html>
