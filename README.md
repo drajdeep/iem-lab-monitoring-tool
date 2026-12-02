@@ -170,7 +170,6 @@ This tool records browser activity on institution-owned lab machines during exam
 **Rajdeep Das**
 Research Fellow, IEM Kolkata (IEM AI Campus)
 Department of CSE (AIML) and CSBS
-PhD Scholar, Department of CSE, IEM-UEM Kolkata
 
 ## License
 
