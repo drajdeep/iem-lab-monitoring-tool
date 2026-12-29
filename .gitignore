@@ -1,0 +1,19 @@
+# Runtime data created by server.py: session evidence logs hold student
+# activity, so never commit them
+sessions/
+config.json
+
+# Optional offline Python runtimes for Windows / macOS students (download them yourself)
+python-embed.zip
+python-mac-*.tar.gz
+
+# Python
+__pycache__/
+*.pyc
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

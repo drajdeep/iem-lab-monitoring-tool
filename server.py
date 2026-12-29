@@ -579,6 +579,101 @@ main "$@"
 '''
 
 
+INSTALL_PS1 = r"""# LabExam agent installer for Windows (no administrator rights needed; if run as Administrator it
+# also applies hardening). Usage, in PowerShell:
+#   irm "http://SERVER/install.ps1?roll=ROLLNO" | iex
+& {
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 } catch {}
+$Server = '__SERVER__'
+$Roll   = '__ROLL__'
+$Dir    = Join-Path $env:LOCALAPPDATA 'labexam'
+New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+
+# stop a previous copy
+Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -like '*labexam*agent.py*' } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+
+# 1. Python: use an installed Python if present, otherwise a private copy inside the labexam folder
+$Pyw = $null
+if (Get-Command py.exe -ErrorAction SilentlyContinue) {
+  try {
+    $exe = & py.exe -3 -c "import sys;print(sys.executable)" | Select-Object -First 1
+    if ($exe) { $c = Join-Path (Split-Path $exe) 'pythonw.exe'; if (Test-Path $c) { $Pyw = $c } }
+  } catch {}
+}
+if (-not $Pyw) {
+  foreach ($cmd in @(Get-Command python.exe -All -ErrorAction SilentlyContinue)) {
+    if ($cmd.Source -notlike '*WindowsApps*') {
+      $c = Join-Path (Split-Path $cmd.Source) 'pythonw.exe'
+      if (Test-Path $c) { $Pyw = $c; break }
+    }
+  }
+}
+if (-not $Pyw) {
+  $Emb = Join-Path $Dir 'python'
+  $Pyw = Join-Path $Emb 'pythonw.exe'
+  if (-not (Test-Path $Pyw)) {
+    Write-Host 'Downloading Python runtime (one time, about 11 MB)...'
+    $zip = Join-Path $env:TEMP 'labexam-python.zip'
+    $ok = $false
+    foreach ($u in @("$Server/python-embed.zip", '__PYURL__')) {
+      try { Invoke-WebRequest -Uri $u -OutFile $zip -UseBasicParsing; $ok = $true; break } catch {}
+    }
+    if (-not $ok) { throw 'Could not download Python. Ask the faculty to put python-embed.zip in the LabExam folder.' }
+    Expand-Archive -Path $zip -DestinationPath $Emb -Force
+    Remove-Item $zip -Force -ErrorAction SilentlyContinue
+  }
+}
+
+# 2. agent + settings
+$Agent = Join-Path $Dir 'agent.py'
+Invoke-WebRequest -Uri "$Server/agent.py" -OutFile $Agent -UseBasicParsing
+Set-Content -Path (Join-Path $Dir 'server') -Value $Server -Encoding ASCII
+if ($Roll) { Set-Content -Path (Join-Path $Dir 'roll') -Value $Roll -Encoding UTF8 }
+$Arg = '"' + $Agent + '"'
+
+# 3. start at every logon
+Set-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'LabExam' -Value ('"' + $Pyw + '" ' + $Arg)
+
+# 4. watchdog: relaunches the agent within a minute if it is killed
+try {
+  $act = New-ScheduledTaskAction -Execute $Pyw -Argument $Arg -WorkingDirectory $Dir
+  $trg = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 1) -RepetitionDuration (New-TimeSpan -Hours 12)
+  $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero)
+  Register-ScheduledTask -TaskName 'LabExam' -Action $act -Trigger $trg -Settings $set -Force | Out-Null
+} catch {}
+
+# 5. hardening (lock private browsing) - applied automatically only when PowerShell runs as Administrator
+$me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+if ($me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  try { Invoke-Expression ((Invoke-WebRequest -Uri "$Server/harden.ps1" -UseBasicParsing).Content) } catch {}
+} else {
+  Write-Host 'Private browsing: not locked on this PC (lab admin: run the hardening command once as Administrator)' -ForegroundColor Yellow
+}
+Write-Host 'LabExam agent is running. You may close this window now.' -ForegroundColor Green
+# 6. start now
+Start-Process -FilePath $Pyw -ArgumentList $Arg -WorkingDirectory $Dir
+Start-Sleep -Seconds 2
+Write-Host ''
+
+}
+"""
+
+UNINSTALL_PS1 = r"""& {
+Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" -ErrorAction SilentlyContinue |
+  Where-Object { $_.CommandLine -like '*labexam*agent.py*' } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'LabExam' -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName 'LabExam' -Confirm:$false -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 1
+Remove-Item -Recurse -Force (Join-Path $env:LOCALAPPDATA 'labexam') -ErrorAction SilentlyContinue
+Write-Host 'LabExam agent removed.' -ForegroundColor Green
+}
+"""
+
 HARDEN_PS1 = r"""# LabExam hardening for Windows - lab admin runs it ONCE per machine in PowerShell **as Administrator**.
 #   irm http://SERVER/harden.ps1 | iex              -> lock private browsing
 #   irm "http://SERVER/harden.ps1?mode=undo" | iex   -> back to normal after the exam

@@ -134,6 +134,8 @@ iem-lab-monitoring-tool/
 ├── LICENSE                # MIT License
 ├── README.md              # This file
 ├── .gitignore             # Keeps session logs, config.json and offline Python runtimes out of git
+├── tests/
+│   └── smoke_test.py      # Starts the server and checks every download, script and the alert pipeline
 └── docs/
     ├── SETUP_GUIDE.md     # Installation and operation guide (faculty, lab admin, students)
     ├── ARCHITECTURE.md    # Design, data flow, scalability, security and limitations
@@ -160,6 +162,14 @@ There is no `install.sh` or `harden.ps1` file in the repository. **The installer
 - **Faculty machine:** Python 3.8+ (built into Ubuntu; install it from python.org on Windows; on macOS, `python3` works once Apple's Command Line Tools are installed, which macOS offers on first use). Every student machine must be able to reach it, on TCP port 8080 by default: on the same LAN, or on a server with a public IP (see [Setup Guide §10](docs/SETUP_GUIDE.md#10-running-the-server-on-a-public-or-cloud-server)).
 - **Student machines:** Ubuntu or Linux with Python 3 (built in), Windows 10/11, or macOS 11+. On Windows and macOS, a private Python is set up automatically if it's missing.
 - No `pip install`, no database server, no internet connection needed for monitoring.
+
+## Testing
+
+```bash
+python3 tests/smoke_test.py
+```
+
+This starts the server on a free port and checks every route: dashboard, agent, and the install, uninstall and hardening scripts for all three operating systems. It also checks the values filled into the scripts and the script syntax, and sends a sample report to confirm a web search raises a violation. Run it before deploying a new version.
 
 ## Responsible use
 
